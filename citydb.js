@@ -5,7 +5,7 @@
  * 本地秒搜、零额度；远程 geo 接口只作兜底。
  */
 
-const DB_FILE = 'data/cities.json';
+const DB_FILE = './cities.json';
 
 let cache = null;
 let loading = null;

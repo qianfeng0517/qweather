@@ -1,7 +1,7 @@
 /* 天气 PWA Service Worker —— 相对路径版，可部署在任意子目录（如 GitHub Pages 的 /weather/） */
 'use strict';
 
-const VERSION = 'v1.4.1';
+const VERSION = 'v1.5.0-flat';
 const CACHE = `qweather-${VERSION}`;
 
 /* 相对 SW 自身位置解析，子目录部署时自动正确 */
@@ -9,19 +9,19 @@ const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/app.css',
-  './js/app.js',
-  './js/icons.js',
-  './js/server/bridge.js',
-  './js/server/api.js',
-  './js/server/net.js',
-  './js/server/demo.js',
-  './js/server/citydb.js',
-  './data/cities.json',
-  './icons/favicon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
+  './app.css',
+  './app.js',
+  './icons.js',
+  './bridge.js',
+  './api.js',
+  './net.js',
+  './demo.js',
+  './citydb.js',
+  './cities.json',
+  './favicon.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {
