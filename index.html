@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#0b1220" />
+<meta name="description" content="基于和风天气 API 的天气预报应用：实时天气、逐小时与 10 天预报、空气质量、生活指数、灾害预警、分钟级降水。" />
+<title>天气 · Weather</title>
+<link rel="icon" href="./icons/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="./icons/icon-192.png" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="天气" />
+<link rel="stylesheet" href="./css/app.css" />
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="ambient" aria-hidden="true"></div>
+
+<div class="app" id="app">
+
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="place">
+      <button class="place-btn" id="placeBtn" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 24 24" class="ico ico-pin" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+        <span class="place-name" id="placeName">定位中…</span>
+        <svg viewBox="0 0 24 24" class="ico ico-caret" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="place-sub" id="placeSub"></div>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="geoBtn" title="使用当前位置" aria-label="使用当前位置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 3"/></svg>
+      </button>
+      <button class="icon-btn" id="refreshBtn" title="刷新" aria-label="刷新天气">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="menuBtn" title="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3.2v2.3M12 18.5v2.3M4.2 12H6.5M17.5 12h2.3M6.5 6.5l1.7 1.7M15.8 15.8l1.7 1.7M17.5 6.5l-1.7 1.7M8.2 15.8l-1.7 1.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 日出日落（顶部紧凑条，只显示时间） -->
+  <div class="sun-strip" id="sunCard" hidden>
+    <span class="ss-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13.2a4.6 4.6 0 0 1 4.6 4.6v1.2H7.4v-1.2A4.6 4.6 0 0 1 12 13.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 3v3.4M5.2 6.8l2.1 2.1M18.8 6.8l-2.1 2.1M3 19h3.6M17.4 19H21" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <em>日出</em><b id="sunRise">--:--</b>
+    </span>
+    <span class="ss-sep"></span>
+    <span class="ss-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 13.2a4.6 4.6 0 0 1 4.6 4.6v1.2H7.4v-1.2A4.6 4.6 0 0 1 12 13.2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 19h18M12 4v3.4M8 7.4 9.9 9.3M16 7.4l-1.9 1.9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <em>日落</em><b id="sunSet">--:--</b>
+    </span>
+  </div>
+
+  <!-- 预警条 -->
+  <button class="alertbar" id="alertBar" type="button" hidden></button>
+
+  <!-- 未配置引导 -->
+  <button class="setupbar" id="setupBar" type="button" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 21 19H3l9-15.8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.4v4.2M12 16.4v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <span class="s-text">演示数据 · 点此填入和风天气 Key</span>
+    <span class="s-more">设置</span>
+  </button>
+
+  <!-- 英雄区 -->
+  <section class="hero glass" id="hero">
+    <div class="hero-main">
+      <div class="hero-temp">
+        <span class="temp-num" id="tempNum">--</span><span class="temp-deg">°</span>
+      </div>
+      <div class="hero-txt">
+        <div class="hero-cond" id="heroCond">加载中</div>
+        <div class="hero-range" id="heroRange"></div>
+        <div class="hero-feels" id="heroFeels"></div>
+      </div>
+      <div class="hero-icon" id="heroIcon"></div>
+    </div>
+    <div class="hero-foot">
+      <span class="upd" id="updateTime"></span>
+      <span class="badge-src" id="srcBadge" hidden>演示数据</span>
+    </div>
+  </section>
+
+  <!-- 分钟级降水 -->
+  <section class="card glass" id="minutelyCard" hidden>
+    <div class="card-head">
+      <h2>未来两小时降水</h2>
+      <span class="muted" id="minutelySum"></span>
+    </div>
+    <div class="minutely" id="minutelyChart"></div>
+  </section>
+
+  <!-- 逐小时 -->
+  <section class="card glass">
+    <div class="card-head">
+      <h2>逐小时预报</h2>
+      <span class="muted">未来 24 小时</span>
+    </div>
+    <div class="hourly-wrap">
+      <div class="hourly-chart" id="hourlyChart"></div>
+      <div class="hourly-scroll" id="hourlyScroll"></div>
+    </div>
+  </section>
+
+  <!-- 10 天 -->
+  <section class="card glass">
+    <div class="card-head">
+      <h2>10 天预报</h2>
+      <span class="muted day-legend">最低 / 最高</span>
+    </div>
+    <div class="daily" id="dailyList"></div>
+  </section>
+
+  <!-- 空气质量 -->
+  <section class="card glass" id="airCard">
+    <div class="card-head">
+      <h2>空气质量</h2>
+      <span class="muted" id="airPrimary"></span>
+    </div>
+    <div class="air-top">
+      <div class="aqi-dial" id="aqiDial"><svg viewBox="0 0 120 120" id="aqiSvg"></svg></div>
+      <div class="aqi-info">
+        <div class="aqi-cat" id="aqiCat">--</div>
+        <div class="aqi-advice" id="aqiAdvice"></div>
+      </div>
+    </div>
+    <div class="pollutants" id="pollutants"></div>
+  </section>
+
+  <!-- 生活指数 -->
+  <section class="card glass">
+    <div class="card-head">
+      <h2>生活指数</h2>
+      <span class="muted">今日</span>
+    </div>
+    <div class="indices" id="indices"></div>
+  </section>
+
+  <footer class="foot">
+    <span>数据来源 <a href="https://www.qweather.com" target="_blank" rel="noopener">和风天气</a> · QWeather</span>
+    <button class="link-btn" id="attrBtn">数据声明</button>
+  </footer>
+</div>
+
+<!-- 城市选择面板 -->
+<div class="sheet" id="citySheet" role="dialog" aria-modal="true" aria-label="选择城市" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel glass-strong">
+    <div class="sheet-head">
+      <h2>城市</h2>
+      <button class="icon-btn" data-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="searchInput" type="search" placeholder="搜索城市，如 杭州 / Hangzhou / 101210101" autocomplete="off" enterkeyhint="search" />
+      <button class="icon-btn sm" id="searchClear" hidden aria-label="清空">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="saved-head">
+        <h3>我的城市</h3>
+        <span class="muted">长按或点击 × 移除</span>
+      </div>
+      <div class="saved-list" id="savedList"></div>
+      <div class="saved-head" id="resultHead" hidden><h3>搜索结果</h3></div>
+      <div class="result-list" id="resultList"></div>
+      <div class="sheet-note" id="sheetNote" hidden></div>
+    </div>
+  </div>
+</div>
+
+<!-- 设置面板 -->
+<div class="sheet" id="settingSheet" role="dialog" aria-modal="true" aria-label="设置" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel glass-strong">
+    <div class="sheet-head">
+      <h2>设置</h2>
+      <button class="icon-btn" data-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label for="hostInput">API Host</label>
+        <input id="hostInput" type="text" placeholder="xxxxxx.qweatherapi.com" autocomplete="off" spellcheck="false" />
+        <p class="hint">在 <a href="https://console.qweather.com" target="_blank" rel="noopener">和风天气控制台</a> → 项目管理 → 设置 中查看。填域名即可，不要带 https://。</p>
+      </div>
+      <div class="field">
+        <label for="keyInput">API Key</label>
+        <input id="keyInput" type="password" placeholder="粘贴你的 API KEY" autocomplete="off" spellcheck="false" />
+        <p class="hint">Key 只保存在这台设备浏览器的本地存储里，不上传到任何服务器，也不会写进分享出去的配置链接。</p>
+      </div>
+      <div class="field-row">
+        <button class="btn primary" id="saveCfg">保存并刷新</button>
+        <button class="btn ghost" id="clearCfg">清除凭据</button>
+      </div>
+      <div class="cfg-status" id="cfgStatus"></div>
+
+      <hr class="sep" />
+      <div class="field">
+        <label>数据源状态</label>
+        <div class="cfg-status" id="srcStatus"></div>
+      </div>
+      <div class="field">
+        <label>访问方式</label>
+        <div class="cfg-status" id="lanStatus"></div>
+      </div>
+      <p class="hint">首次打开后页面即离线可用，断网也能看到上次的天气；只有查询天气时才走网络。换设备时用下面的「导出/导入」搬移配置。</p>
+      <div class="field-row">
+        <button class="btn ghost" id="exportCfg">导出配置</button>
+        <button class="btn ghost" id="importCfg">导入配置</button>
+      </div>
+      <div class="cfg-status" id="transferStatus"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 声明面板 -->
+<div class="sheet" id="attrSheet" role="dialog" aria-modal="true" aria-label="数据声明" hidden>
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-panel glass-strong">
+    <div class="sheet-head">
+      <h2>数据声明</h2>
+      <button class="icon-btn" data-close aria-label="关闭">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body">
+      <p class="para">本应用为个人学习与自用项目，天气数据由 <a href="https://www.qweather.com" target="_blank" rel="noopener">和风天气 QWeather</a> 提供，版权归其所有。请在使用与分发时遵守和风天气开发者服务条款，保留数据来源标注。</p>
+      <p class="para">当前数据标识：<span id="dataTag" class="mono">--</span></p>
+      <div id="attrList" class="attr-list"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="./js/server/bridge.js"></script>
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
